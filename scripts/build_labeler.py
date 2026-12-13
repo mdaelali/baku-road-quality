@@ -49,7 +49,7 @@ let i = 0;
 function save(){ localStorage.setItem("baku_labels", JSON.stringify(labels)); }
 function show(){
   const id = IDS[i];
-  document.getElementById("img").src = "label_sample/images/" + id + ".jpg";
+  document.getElementById("img").src = "images/" + id + ".jpg";
   document.getElementById("pos").textContent = "Image " + (i+1) + " of " + IDS.length + " (id " + id + ")";
   document.querySelectorAll(".btns button").forEach(b=>b.classList.remove("sel"));
   const l = labels[id];
