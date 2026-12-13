@@ -1,0 +1,9 @@
+ssv_images/
+label_sample/images/
+smoke/
+__pycache__/
+*.keras
+*.log
+logs_*.txt
+run_all_log.txt
+download_log.txt

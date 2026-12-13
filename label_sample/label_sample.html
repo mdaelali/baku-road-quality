@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Baku road-surface labeling</title>
+<style>
+body{font-family:Arial,sans-serif;margin:0;background:#111;color:#eee}
+header{padding:10px 16px;background:#1d1d1d;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+main{display:flex;flex-direction:column;align-items:center;padding:12px}
+img{max-width:96vw;max-height:70vh;border:2px solid #333;background:#000}
+.btns{margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+button{padding:12px 18px;font-size:16px;border:0;border-radius:6px;cursor:pointer;color:#fff}
+.g{background:#2e7d32}.i{background:#f9a825;color:#111}.p{background:#c62828}.c{background:#555}
+.sel{outline:3px solid #fff}
+.help{font-size:14px;color:#bbb;max-width:900px;text-align:center;margin-top:10px}
+</style></head>
+<body>
+<header>
+ <label>Rater name: <input id="rater" placeholder="your name"></label>
+ <span id="prog"></span>
+ <button onclick="exportCsv()">Download labels CSV</button>
+</header>
+<main>
+ <div id="pos" style="color:#bbb"></div>
+ <img id="img" alt="">
+ <div class="btns">
+  <button class="g" onclick="setLabel('good')">1 Good</button>
+  <button class="i" onclick="setLabel('intermediate')">2 Intermediate</button>
+  <button class="p" onclick="setLabel('poor')">3 Poor</button>
+  <button class="c" onclick="setLabel('cannot_judge')">0 Cannot judge</button>
+ </div>
+ <div class="btns">
+  <button onclick="move(-1)">&larr; Previous</button>
+  <button onclick="move(1)">Next &rarr;</button>
+ </div>
+ <div class="help">
+  Label what the road surface looks like in the picture, not the whole scene.<br>
+  <b>Good</b>: smooth asphalt or concrete, no visible damage.
+  <b>Intermediate</b>: visible wear, small patches, minor cracks, slight unevenness.
+  <b>Poor</b>: large cracks, potholes, broken or heavily patched surface, unpaved or very rough.
+  <b>Cannot judge</b>: no road visible, image unreadable, or you cannot tell.<br>
+  Keys: 1, 2, 3, 0 to label; arrow keys to move. Progress is saved automatically in this browser.
+ </div>
+</main>
+<script>
+const IDS = ["4078644512158263", "376343490370245", "466327067771877", "1424081547931472", "192237226065836", "1166726603749297", "486413769270919", "1205169653248641", "580648989575538", "978018219613079", "377008023616264", "451147849318412", "785859382350569", "1113646662465240", "2901340500081986", "461919951756328", "490318059056147", "119083373531457", "501308827896319", "167266825293319", "291468809118607", "1380006619034813", "276137370906506", "814149515857309", "1204737119978044", "169055121761171", "142530921213413", "143903534294445", "507876986900531", "1114882589008319", "379011630006550", "850983478832235", "1679636778904056", "294443312179752", "459213351826034", "827015591255514", "296342298793696", "471228080970107", "211343543866894", "2660133010951116", "1937917093028007", "1150491232059815", "1073387446404171", "2330274967115095", "500889657774397", "1370146406675024", "133841848697313", "496941314822847", "279314697215177", "517361412621431", "146435227438230", "496802848115403", "179470497403704", "746040566063303", "498462658017006", "219402289958006", "1409068826126786", "3927066824036530", "490312928975984", "403323473975692", "181123917192618", "872650400131117", "1190369911396340", "1777779735729715", "927150608063062", "368106064702782", "527984431944582", "523408468655186", "767206157318036", "504361944035882", "457873841945529", "208333774165393", "551514959164939", "1192039674581220", "377398893603242", "185714193399512", "205205784510843", "159093166167153", "492320178674950", "201212775177897", "520679685615405", "168844528455064", "295618568756770", "3928339393917766", "800631270563611", "3834496213252060", "854351361826624", "975945813214166", "505836290452239", "135115325271911", "290097742785285", "262085672311773", "190211769606851", "887193458493894", "482395663074982", "503989557402276", "306120404413348", "1746399462188057", "909464593180757", "1108816299609073", "2956961987873623", "506400943734852", "2265466623588288", "259885665829644", "168030171786684", "330256698445950", "1159616327820153", "520646402264687", "533427457832986", "815923189332607", "213195833572124", "262762048919967", "770608495613256", "620464686019798", "318443316376854", "298752028590884", "777903533096147", "520641492295597", "2860945694219350", "495144141521565", "3962196710527415", "912724386235997", "478496120129390", "463327094976922", "269978538141614", "181743053803967", "178113884178763", "1300191623708462", "1409701529384191", "1147720589022783", "1370859663269538", "510740576618918", "762140371337803", "215540319986828", "325202672280178", "1160522344410029", "278757697249690", "296113718690413", "294483185384695", "751421612234696", "323309435821489", "2890960861170646", "493345951860864", "461621988511120", "493739911870275", "288121426200162", "174512534440071", "980765266003168", "1199967530422861", "1396874897371872", "271702681303014", "1420385971650761", "307596017688677", "135784341903549", "305407097856504", "308832343974751", "486585529432741", "1189902971441039", "3864629890239042", "3978514572240961", "782216492437551", "143123991129119", "913500142556052", "368366014539900", "278636967257310", "221125396476707", "521512272563529", "832395330699189", "3907376152715767", "2887564288124874", "754475342104350", "137598518282094", "849890878931602", "3574733759419129", "3540837972807079", "296737445437084", "483445976231918", "2908544696060109", "223103582907037", "1092559921253222", "290243872569894", "3046020358962713", "507758207261529", "464909391404604", "151989293534759", "330689365066725", "453367225733866", "1799078993585428", "3886573471392563", "762779591272341", "511862706657829", "191537182802818", "470031280902288", "790495041589361", "974047823368403", "532796604551351", "966248234118457", "2941233496111343", "2931131197134223", "465393218048869"];
+let labels = JSON.parse(localStorage.getItem("baku_labels") || "{}");
+let i = 0;
+function save(){ localStorage.setItem("baku_labels", JSON.stringify(labels)); }
+function show(){
+  const id = IDS[i];
+  document.getElementById("img").src = "label_sample/images/" + id + ".jpg";
+  document.getElementById("pos").textContent = "Image " + (i+1) + " of " + IDS.length + " (id " + id + ")";
+  document.querySelectorAll(".btns button").forEach(b=>b.classList.remove("sel"));
+  const l = labels[id];
+  const map = {good:".g", intermediate:".i", poor:".p", cannot_judge:".c"};
+  if (l) document.querySelector(map[l]).classList.add("sel");
+  const done = Object.keys(labels).filter(k=>IDS.includes(k)).length;
+  document.getElementById("prog").textContent = "Labeled: " + done + " / " + IDS.length;
+}
+function setLabel(v){ labels[IDS[i]] = v; save(); if (i < IDS.length-1) i++; show(); }
+function move(d){ i = Math.min(IDS.length-1, Math.max(0, i+d)); show(); }
+document.addEventListener("keydown", e=>{
+  if (e.target.tagName === "INPUT") return;
+  if (e.key==="1") setLabel("good");
+  if (e.key==="2") setLabel("intermediate");
+  if (e.key==="3") setLabel("poor");
+  if (e.key==="0") setLabel("cannot_judge");
+  if (e.key==="ArrowRight") move(1);
+  if (e.key==="ArrowLeft") move(-1);
+});
+function exportCsv(){
+  const rater = document.getElementById("rater").value.trim() || "unnamed";
+  let out = "image_id,rater,label\n";
+  for (const id of IDS) out += id + "," + rater + "," + (labels[id] || "") + "\n";
+  const blob = new Blob([out], {type:"text/csv"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "labels_" + rater.replace(/\W+/g,"_") + ".csv";
+  a.click();
+}
+show();
+</script></body></html>
