@@ -22,3 +22,5 @@ Photographer IDs were replaced with pseudonymous group codes. Image IDs remain, 
 
 ## Licence
 Data files (split file, labels, predictions) are released under CC BY-SA 4.0, consistent with the StreetSurfaceVis dataset and Mapillary imagery licence. Images are not redistributed here; download them from Mapillary by image ID. Code licence: to be decided by the authors.
+
+Status: a permission query about publishing image IDs has been sent to Mapillary and is pending. If Mapillary objects, the image-ID columns will be removed in a new version.
