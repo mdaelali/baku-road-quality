@@ -110,7 +110,7 @@ os.makedirs(args.out, exist_ok=True)
 json.dump(metrics, open(os.path.join(args.out, f"{args.model}_{args.size}_metrics.json"), "w"), indent=2)
 with open(os.path.join(args.out, f"{args.model}_{args.size}_test_predictions.csv"), "w", newline="", encoding="utf-8") as f:
     w = csv.writer(f)
-    w.writerow(["mapillary_image_id", "user_id", "y_true", "y_pred", "p_good", "p_inter", "p_poor"])
+    w.writerow(["mapillary_image_id", "group_id", "y_true", "y_pred", "p_good", "p_inter", "p_poor"])
     for r, t, p, pr in zip(test_rows, y_true, y_pred, probs):
-        w.writerow([r["mapillary_image_id"], r["user_id"], t, p, *[f"{v:.6f}" for v in pr]])
+        w.writerow([r["mapillary_image_id"], r["group_id"], t, p, *[f"{v:.6f}" for v in pr]])
 print(json.dumps(metrics, indent=2))

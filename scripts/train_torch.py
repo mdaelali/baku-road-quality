@@ -17,13 +17,21 @@ def macro_f1(y, p, k=3):
 ap = argparse.ArgumentParser()
 ap.add_argument("--model", required=True, choices=["custom", "resnet50", "effb0", "effb3", "convnext"])
 ap.add_argument("--crop", default="road", choices=["road", "full"])
+ap.add_argument("--test_crop", default=None, choices=["road", "full"])
+ap.add_argument("--eval_only", action="store_true")
+ap.add_argument("--size", type=int, default=None)
+ap.add_argument("--ep1", type=int, default=8)
+ap.add_argument("--ep2", type=int, default=8)
+ap.add_argument("--tag", default="")
+ap.add_argument("--eval_split", default="test", choices=["val", "test"])
 ap.add_argument("--split", default="split_grouped.csv")
 ap.add_argument("--images", default="ssv_images")
 ap.add_argument("--out", default="results")
 ap.add_argument("--workers", type=int, default=4)
 args = ap.parse_args()
 
-SIZE = {"custom": 224, "resnet50": 224, "effb0": 224, "effb3": 300, "convnext": 320}[args.model]
+os.makedirs(args.out, exist_ok=True)
+SIZE = args.size or {"custom": 224, "resnet50": 224, "effb0": 224, "effb3": 300, "convnext": 320}[args.model]
 torch.manual_seed(2026)
 np.random.seed(2026)
 dev = torch.device("cuda")
@@ -35,9 +43,10 @@ def road_crop(img):
 
 
 class DS(Dataset):
-    def __init__(self, rows, train):
+    def __init__(self, rows, train, crop):
         self.rows = rows
         self.train = train
+        self.crop = crop
         aug = [T.RandomHorizontalFlip(), T.RandomAffine(degrees=15, translate=(0.1, 0.1), scale=(0.9, 1.1)),
                T.ColorJitter(contrast=0.2)] if train else []
         self.tf = T.Compose(aug + [T.ToTensor(), T.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])])
@@ -48,7 +57,7 @@ class DS(Dataset):
     def __getitem__(self, i):
         r = self.rows[i]
         img = ImageOps.exif_transpose(Image.open(os.path.join(args.images, r["mapillary_image_id"] + ".jpg")).convert("RGB"))
-        if args.crop == "road":
+        if self.crop == "road":
             img = road_crop(img)
         img = img.resize((SIZE, SIZE), Image.BILINEAR)
         return self.tf(img), int(r["label"])
@@ -74,9 +83,9 @@ tr_counts = np.bincount([int(r["label"]) for r in split["train"]], minlength=3)
 class_w = torch.tensor(tr_counts.sum() / (3 * tr_counts), dtype=torch.float32, device=dev)
 
 loaders = {
-    "train": DataLoader(DS(split["train"], True), batch_size=32, shuffle=True, num_workers=args.workers, drop_last=False),
-    "val": DataLoader(DS(split["val"], False), batch_size=32, num_workers=args.workers),
-    "test": DataLoader(DS(split["test"], False), batch_size=32, num_workers=args.workers),
+    "train": DataLoader(DS(split["train"], True, args.crop), batch_size=32, shuffle=True, num_workers=args.workers, drop_last=False),
+    "val": DataLoader(DS(split["val"], False, args.crop), batch_size=32, num_workers=args.workers),
+    "test": DataLoader(DS(split["test"], False, args.test_crop or args.crop), batch_size=32, num_workers=args.workers),
 }
 
 
@@ -147,34 +156,38 @@ def fit(epochs, lr, cosine, params):
     model.load_state_dict(best_state)
 
 
-if body is None:
+if args.eval_only:
+    model.load_state_dict(torch.load(os.path.join(args.out, f"{args.model}{args.tag}_{args.crop}.pt"), map_location=dev))
+elif body is None:
     fit(20, 1e-3, False, model.parameters())
 else:
     for p in body.parameters(): p.requires_grad = False
-    fit(8, 3e-4, False, [p for p in model.parameters() if p.requires_grad])
+    fit(args.ep1, 3e-4, False, [p for p in model.parameters() if p.requires_grad])
     for p in body.parameters(): p.requires_grad = True
-    fit(8, 8e-5, True, model.parameters())
+    fit(args.ep2, 8e-5, True, model.parameters())
 
 model.eval()
+if not args.eval_only:
+    torch.save(model.state_dict(), os.path.join(args.out, f"{args.model}{args.tag}_{args.crop}.pt"))
 probs, ys = [], []
 with torch.no_grad(), torch.autocast("cuda", dtype=torch.float16):
-    for x, y in loaders["test"]:
+    for x, y in loaders[args.eval_split]:
         probs.append(torch.softmax(model(x.to(dev)).float(), 1).cpu().numpy()); ys.append(y.numpy())
 probs = np.concatenate(probs); y_true = np.concatenate(ys); y_pred = probs.argmax(1)
 metrics = {
-    "model": args.model, "crop": args.crop, "size": SIZE, "n_test": int(len(y_true)),
+    "model": args.model, "train_crop": args.crop, "test_crop": args.test_crop or args.crop, "size": SIZE, "split": args.eval_split, "n_test": int(len(y_true)),
     "accuracy": float(np.mean(y_true == y_pred)),
     "macro_f1": macro_f1(y_true, y_pred),
     "within_one": float(np.mean(np.abs(y_true - y_pred) <= 1)),
     "ordinal_mae": float(np.mean(np.abs(y_true - y_pred))),
 }
 os.makedirs(args.out, exist_ok=True)
-tag = f"{args.model}_{args.crop}"
+tag = f"{args.model}{args.tag}_{args.crop}" + (f"_test{args.test_crop}" if args.test_crop and args.test_crop != args.crop else "") + ("" if args.eval_split == "test" else "_" + args.eval_split)
 json.dump(metrics, open(os.path.join(args.out, f"{tag}_metrics.json"), "w"), indent=2)
-test_rows = [r for r in split["test"] if True]
+test_rows = [r for r in split[args.eval_split]]
 with open(os.path.join(args.out, f"{tag}_test_predictions.csv"), "w", newline="", encoding="utf-8") as f:
     w = csv.writer(f)
-    w.writerow(["mapillary_image_id", "user_id", "y_true", "y_pred", "p_good", "p_inter", "p_poor"])
+    w.writerow(["mapillary_image_id", "group_id", "y_true", "y_pred", "p_good", "p_inter", "p_poor"])
     for r, t, p, pr in zip(test_rows, y_true, y_pred, probs):
-        w.writerow([r["mapillary_image_id"], r["user_id"], int(t), int(p), *[f"{v:.6f}" for v in pr]])
+        w.writerow([r["mapillary_image_id"], r["group_id"], int(t), int(p), *[f"{v:.6f}" for v in pr]])
 print(json.dumps(metrics, indent=2), flush=True)
