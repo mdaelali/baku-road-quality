@@ -19,3 +19,6 @@ Code and data for the IYRC revision of "Image-Based Road-Quality Classification 
 
 ## Privacy
 Photographer IDs were replaced with pseudonymous group codes. Image IDs remain, and the original photographer can still be looked up through the Mapillary API from an image ID, so pseudonymisation reduces aggregation risk but does not make contributors anonymous.
+
+## Licence
+Data files (split file, labels, predictions) are released under CC BY-SA 4.0, consistent with the StreetSurfaceVis dataset and Mapillary imagery licence. Images are not redistributed here; download them from Mapillary by image ID. Code licence: to be decided by the authors.
